@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.15)
+project(evtgen_test CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(EvtGen REQUIRED)
+add_executable(generate generate.cc)
+target_link_libraries(generate PRIVATE EvtGen::EvtGen EvtGen::EvtGenExternal)

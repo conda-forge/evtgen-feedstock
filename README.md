@@ -9,7 +9,7 @@ Package license: GPL-3.0-or-later
 
 Summary: A Monte Carlo event generator that simulates the decays of heavy flavour particles
 
-Development: https://phab.hepforge.org/source/evtgen/
+Development: https://gitlab.cern.ch/evtgen/evtgen
 
 Documentation: https://evtgen.hepforge.org/doc/
 

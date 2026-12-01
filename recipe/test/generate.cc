@@ -11,6 +11,7 @@
 #include "EvtGenExternal/EvtExternalGenList.hh"
 
 #include <cstdlib>
+#include <iostream>
 #include <list>
 #include <string>
 
@@ -40,5 +41,8 @@ int main()
         }
         parent->deleteTree();
     }
+    // Tauola's Fortran initialisation can STOP the process with status 0
+    // before any event is generated, so the test checks for this line
+    std::cout << "generated 20 events" << std::endl;
     return 0;
 }

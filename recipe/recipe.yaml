@@ -64,7 +64,8 @@ tests:
     script:
       - cmake -S test -B build -G Ninja ${CMAKE_ARGS}
       - cmake --build build
-      - ./build/generate
+      - ./build/generate | tee generate.log
+      - grep -qx "generated 20 events" generate.log
 
 about:
   license: GPL-3.0-or-later

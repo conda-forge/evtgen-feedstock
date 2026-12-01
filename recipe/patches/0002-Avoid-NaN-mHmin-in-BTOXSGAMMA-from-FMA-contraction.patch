@@ -1,0 +1,50 @@
+From fa47552862556415144c302879dbd225ca675b65 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Tue, 1 Dec 2026 23:05:48 +0100
+Subject: [PATCH] Avoid NaN mHmin in BTOXSGAMMA from FMA contraction
+
+computeHadronicMass computes
+
+    mHmin = sqrt( m_mB * m_mB - 2. * m_mB * eGammaMax )
+
+with eGammaMax = 0.5 * m_mB, which is exactly 0 in exact arithmetic.
+When the compiler contracts this into a fused multiply-add (Clang's
+default -ffp-contract=on does so on arm64), the result depends on which
+product is fused: for mB = 5.27885 it can come out as -1.74e-15, and
+the sqrt returns NaN. The NaN propagates into every lower integration
+limit of the hadronic mass spectrum, so each integral fails with
+"Severe error in EvtItgSimpsonIntegrator. Failed to converge" and
+initialisation of a decay file using BTOXSGAMMA takes hours.
+
+This became visible in 3.0.0, when the precomputed tables were removed
+and computeHadronicMass started running at initialisation for the
+default model configuration.
+
+Factorise the expression as m_mB * ( m_mB - 2. * eGammaX ). The
+difference is computed exactly (2 * (0.5 * mB) == mB), so mHmin is
+exactly 0 regardless of contraction. mHmax is factorised the same way
+for consistency.
+---
+ src/EvtGenModels/EvtBtoXsgammaKagan.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/EvtGenModels/EvtBtoXsgammaKagan.cpp b/src/EvtGenModels/EvtBtoXsgammaKagan.cpp
+index 5088c1a..216ec7d 100644
+--- a/src/EvtGenModels/EvtBtoXsgammaKagan.cpp
++++ b/src/EvtGenModels/EvtBtoXsgammaKagan.cpp
+@@ -507,8 +507,10 @@ void EvtBtoXsgammaKagan::computeHadronicMass()
+     auto mys28FermiSimp = EvtItgSimpsonIntegrator{ mys28FermiFunc, 1.0e-4, 40 };
+ 
+     //Finally calculate mHVect for the range of hadronic masses
+-    const double mHmin = sqrt( m_mB * m_mB - 2. * m_mB * eGammaMax );
+-    const double mHmax = sqrt( m_mB * m_mB - 2. * m_mB * eGammaMin );
++    // Factorised so that FMA contraction cannot turn mB^2 - 2*mB*(mB/2) into a
++    // tiny negative number, which made mHmin NaN on e.g. macOS arm64
++    const double mHmin = sqrt( m_mB * ( m_mB - 2. * eGammaMax ) );
++    const double mHmax = sqrt( m_mB * ( m_mB - 2. * eGammaMin ) );
+     const double dmH = ( mHmax - mHmin ) / static_cast<double>( m_nIntervalMH );
+ 
+     double mH = mHmin;
+-- 
+2.47.1
+

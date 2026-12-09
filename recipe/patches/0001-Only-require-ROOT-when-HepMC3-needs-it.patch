@@ -1,0 +1,27 @@
+From 8c534f35228cb43758ab445181256f49e43c6fd1 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Tue, 1 Dec 2026 09:37:20 +0100
+Subject: [PATCH] Only require ROOT when HepMC3 needs it
+
+find_package(ROOT REQUIRED) was added for HepMC3 builds that export the
+rootIO targets, but it makes ROOT a hard build dependency even when
+HepMC3 was built without ROOT support and EvtGen itself never uses it.
+---
+ cmake/Modules/EvtGenExternalDependencies.cmake | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/Modules/EvtGenExternalDependencies.cmake b/cmake/Modules/EvtGenExternalDependencies.cmake
+index 1324df4..52cab41 100644
+--- a/cmake/Modules/EvtGenExternalDependencies.cmake
++++ b/cmake/Modules/EvtGenExternalDependencies.cmake
+@@ -32,7 +32,9 @@ set(SHERPA_ROOT_DIR "${CMAKE_INSTALL_PREFIX}" CACHE PATH "Location of Sherpa ins
+ # The components we search for in the external generators depend on the version
+ # of HepMC we're working with
+ if(EVTGEN_HEPMC3)
+-    find_package(ROOT REQUIRED)
++    # HepMC3 builds with ROOT I/O export targets that depend on ROOT's, so
++    # ROOT must be found first when available, but it is not needed otherwise
++    find_package(ROOT QUIET)
+     find_package(HepMC3 REQUIRED PATHS ${HEPMC3_ROOT_DIR})
+     if(EVTGEN_PHOTOS)
+         # From version 3.64 Photos has HepMC3 support

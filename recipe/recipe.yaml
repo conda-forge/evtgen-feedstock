@@ -1,20 +1,27 @@
 schema_version: 1
 
 context:
-  name: evtgen
-  version: 2.02.03
+  version: "3.1.0"
+  # Upstream tags are R<MM>-<mm>-<pp>; this zero-padding holds while every component is < 10
+  tag: R0${{ version | replace(".", "-0") }}
 
 package:
-  name: ${{ name|lower }}
-  version: ${{ version|replace(".0", ".") }}
+  name: evtgen
+  version: ${{ version }}
 
 source:
-  url: "https://evtgen.hepforge.org/downloads?f=EvtGen-0${{ version }}.tar.gz"
-  file_name: EvtGen-0${{ version }}.tar.gz
-  sha256: b642700b703190e3304edb98ff464622db5d03c1cfc5d275ba4a628227d7d6d0
+  url: https://gitlab.cern.ch/evtgen/evtgen/-/archive/${{ tag }}/evtgen-${{ tag }}.tar.gz
+  sha256: 91f247397196d71b11ae92b697a51e1bc483ecfdf2d3a4ef6b78a125bfc72aad
+  patches:
+    # HepMC3 builds make ROOT a hard build dependency; conda-forge's hepmc3 has no ROOT I/O.
+    # Not yet sent upstream.
+    - patches/0001-Only-require-ROOT-when-HepMC3-needs-it.patch
+    # FMA contraction (clang on osx-arm64) makes mHmin NaN in BTOXSGAMMA, so reading
+    # DECAY.DEC hangs for hours in EvtItgSimpsonIntegrator. Not yet sent upstream.
+    - patches/0002-Avoid-NaN-mHmin-in-BTOXSGAMMA-from-FMA-contraction.patch
 
 build:
-  number: 1
+  number: 0
   skip: win
 
 requirements:
@@ -23,23 +30,45 @@ requirements:
     - ${{ compiler('cxx') }}
     - ${{ stdlib('c') }}
     - cmake
-    - make
+    - ninja
   host:
     - pythia8
     - hepmc3
     - photos
     - tauloa
-  run:
-    - ${{ pin_compatible('hepmc3') }}
   run_exports:
     - ${{ pin_subpackage('evtgen', upper_bound='x.x') }}
 
 tests:
+  - package_contents:
+      lib:
+        - EvtGen
+        - EvtGenExternal
+      include:
+        - EvtGen/EvtGen.hh
+        - EvtGenExternal/EvtExternalGenFactory.hh
+      files:
+        - share/EvtGen/DECAY.DEC
+        - share/EvtGen/evt.pdl
+        - share/EvtGen/cmake/EvtGenConfig.cmake
+        - etc/conda/env_vars.d/evtgen.json
+      strict: false
   - script:
-      - if: unix
-        then: test -f $PREFIX/lib/libEvtGen$SHLIB_EXT
-      - if: unix
-        then: test -f $PREFIX/lib/libEvtGenExternal$SHLIB_EXT
+      - test "${EVTGEN_ROOT}" = "${CONDA_PREFIX}/share/EvtGen"
+      - test -f "${EVTGEN_ROOT}/DECAY.DEC"
+  - files:
+      recipe:
+        - test/
+    requirements:
+      run:
+        - ${{ compiler('cxx') }}
+        - cmake
+        - ninja
+    script:
+      - cmake -S test -B build -G Ninja ${CMAKE_ARGS}
+      - cmake --build build
+      - ./build/generate | tee generate.log
+      - grep -qx "generated 20 events" generate.log
 
 about:
   license: GPL-3.0-or-later
@@ -54,7 +83,7 @@ about:
     taking into account angular and time-dependent correlations which allows
     for the simulation of CP-violating processes.
   homepage: https://evtgen.hepforge.org/
-  repository: https://phab.hepforge.org/source/evtgen/
+  repository: https://gitlab.cern.ch/evtgen/evtgen
   documentation: https://evtgen.hepforge.org/doc/
 
 extra:
